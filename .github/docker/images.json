@@ -1,0 +1,139 @@
+{
+  "base": {
+    "kind": "base"
+  },
+  "check": {
+    "kind": "check"
+  },
+  "arm-10": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.3/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2",
+    "bin": "/opt/gcc-arm-none-eabi-10-2020-q4-major/bin",
+    "compiler": "arm-none-eabi-gcc",
+    "apt": "qemu-system-arm"
+  },
+  "arm-13": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.8/arm-gnu-toolchain-13.2.rel1-x86_64-arm-none-eabi.tar.xz",
+    "bin": "/opt/arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi/bin",
+    "compiler": "arm-none-eabi-gcc"
+  },
+  "arm-musl": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/arm-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2",
+    "bin": "/opt/arm-linux-musleabi_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "arm-linux-musleabi-gcc",
+    "apt": "qemu-system-arm",
+    "prefix": "arm-linux-musleabi-"
+  },
+  "llvm-arm": {
+    "url": "https://github.com/ARM-software/LLVM-embedded-toolchain-for-Arm/releases/download/release-16.0.0/LLVMEmbeddedToolchainForArm-16.0.0-Linux-x86_64.tar.gz",
+    "bin": "/opt/LLVMEmbeddedToolchainForArm-16.0.0-Linux-x86_64/bin",
+    "compiler": "clang",
+    "apt": "libncurses5 libncurses5-dev libncursesw5-dev libtinfo5",
+    "cc": "llvm-arm"
+  },
+  "aarch64": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.6/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf.tar.xz",
+    "bin": "/opt/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf/bin",
+    "compiler": "aarch64-none-elf-gcc",
+    "apt": "qemu-system-arm"
+  },
+  "aarch64-musl": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/aarch64-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2",
+    "bin": "/opt/aarch64-linux-musleabi_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "aarch64-linux-musleabi-gcc",
+    "apt": "qemu-system-arm",
+    "prefix": "aarch64-linux-musleabi-"
+  },
+  "mips": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.1/mips-2016.05-7-mips-sde-elf-i686-pc-linux-gnu.tar.bz2",
+    "bin": "/opt/mips-2016.05/bin",
+    "compiler": "mips-sde-elf-gcc",
+    "apt": "libc6-i386 lib32stdc++6 lib32z1"
+  },
+  "riscv64": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.4/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14.tar.gz",
+    "bin": "/opt/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14/bin",
+    "compiler": "riscv64-unknown-elf-gcc",
+    "apt": "qemu-system-misc"
+  },
+  "riscv64-musl": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu_latest.tar.bz2",
+    "bin": "/opt/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "riscv64-unknown-linux-musl-gcc",
+    "apt": "qemu-system-misc",
+    "prefix": "riscv64-unknown-linux-musl-"
+  },
+  "riscv64-musl-smart": {
+    "url": "https://download.rt-thread.org/rt-smart/riscv64/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu_251248.tar.bz2",
+    "bin": "/opt/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "riscv64-unknown-linux-musl-gcc",
+    "prefix": "riscv64-unknown-linux-musl-"
+  },
+  "riscv64gc-musl": {
+    "url": "https://github.com/RT-Thread/rt-thread/releases/download/v5.2.0/riscv64gc-linux-musleabi_for_x86_64-pc-linux-gnu_252938-345d8b6e45.tar.bz2",
+    "bin": "/opt/riscv64gc-linux-musleabi_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "riscv64-unknown-linux-musl-gcc",
+    "prefix": "riscv64-unknown-linux-musl-"
+  },
+  "xuantie-elf": {
+    "url": "https://occ-oss-prod.oss-cn-hangzhou.aliyuncs.com/resource//1751370399722/Xuantie-900-gcc-elf-newlib-x86_64-V3.2.0-20250627.tar.gz",
+    "bin": "/opt/Xuantie-900-gcc-elf-newlib-x86_64-V3.2.0/bin",
+    "compiler": "riscv64-unknown-elf-gcc"
+  },
+  "xuantie-musl": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.9/Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2.tar.gz",
+    "bin": "/opt/Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2/bin",
+    "compiler": "riscv64-unknown-linux-musl-gcc",
+    "apt": "dos2unix libcapstone-dev libbrlapi-dev",
+    "extra": "qemu-xuantie",
+    "prefix": "riscv64-unknown-linux-musl-"
+  },
+  "riscv32": {
+    "url": "https://github.com/hpmicro/riscv-gnu-toolchain/releases/download/2022.05.15/riscv32-unknown-elf-newlib-multilib_2022.05.15_linux.tar.gz",
+    "bin": "/opt/riscv32-unknown-elf-newlib-multilib/bin",
+    "compiler": "riscv32-unknown-elf-gcc"
+  },
+  "riscv-none-embed": {
+    "url": "https://github.com/RT-Thread/toolchains-ci/releases/download/v1.5/xpack-riscv-none-embed-gcc-8.3.0-2.3-linux-x64.tar.gz",
+    "bin": "/opt/xpack-riscv-none-embed-gcc-8.3.0-2.3/bin",
+    "compiler": "riscv-none-embed-gcc"
+  },
+  "riscv32-esp": {
+    "url": "https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/riscv32-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz",
+    "bin": "/opt/riscv32-esp-elf/bin",
+    "compiler": "riscv32-esp-elf-gcc",
+    "pip": "esptool==5.7.0"
+  },
+  "i386": {
+    "url": "https://github.com/zhkag/toolchains/releases/download/i386-unknown/i386-unknown-elf_for_x86_64-pc-linux-gnu_latest.tar.bz2",
+    "bin": "/opt/i386-unknown-elf_for_x86_64-pc-linux-gnu/bin",
+    "compiler": "i386-unknown-elf-gcc"
+  },
+  "v850": {
+    "url": "https://github.com/linumiz/rh850-gcc-toolchain/releases/download/v1.2.0/v850-elf-toolchain-linux-x86_64.tar.gz",
+    "dest": "/opt/v850-elf",
+    "sha256": "a2194a060295008a2bd67db0e24c1cda8a795eba832b49b3f1d4cbb64cb242bd",
+    "bin": "/opt/v850-elf/bin",
+    "compiler": "v850-elf-gcc",
+    "extra": "qemu-rh850"
+  },
+  "i686-newlib": {
+    "url": "https://github.com/atxhua/i686-atxhua-newlib-elf/releases/download/15.2.0/i686-atxhua-newlib-elf-linux.tar.gz",
+    "dest": "/opt/i686-atxhua-newlib-elf-gcc",
+    "strip": 1,
+    "bin": "/opt/i686-atxhua-newlib-elf-gcc/bin",
+    "compiler": "i686-atxhua-newlib-elf-gcc",
+    "prefix": "i686-atxhua-newlib-elf-"
+  },
+  "i686-picolib": {
+    "url": "https://github.com/atxhua/i686-atxhua-picolib-elf/releases/download/15.2.0/i686-atxhua-picolib-elf-linux.tar.gz",
+    "dest": "/opt/i686-atxhua-picolib-elf-gcc",
+    "strip": 1,
+    "bin": "/opt/i686-atxhua-picolib-elf-gcc/bin",
+    "compiler": "i686-atxhua-picolib-elf-gcc",
+    "prefix": "i686-atxhua-picolib-elf-"
+  },
+  "gcc": {
+    "bin": "/usr/bin",
+    "apt": "libsdl2-dev"
+  }
+}

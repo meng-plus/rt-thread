@@ -1,62 +1,110 @@
-# Build and publish the A9 utest CI image to GHCR.
-# The tag is derived from the Dockerfile content, so an unchanged Dockerfile reuses the existing image.
+# Ensure the requested CI images exist in GHCR and return their references.
+# Tags are content hashes of .github/docker, so unchanged images are reused.
 
 name: ci_image_build
 
 on:
   workflow_call:
+    inputs:
+      images:
+        description: 'JSON object mapping aliases to image names in .github/docker/images.json'
+        type: string
+        required: true
     outputs:
-      image:
-        description: 'Fully qualified image reference'
-        value: ${{ jobs.build.outputs.image }}
+      images:
+        description: 'JSON object mapping aliases to image references'
+        value: ${{ jobs.plan.outputs.images }}
   push:
     branches:
       - master
     paths:
-      - '.github/docker/utest-arm/Dockerfile'
+      - '.github/docker/**'
       - '.github/workflows/ci_image_build.yml'
+      - 'tools/requirements.txt'
+      - 'tools/ci/requirements-format.txt'
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
+env:
+  CI_REGISTRY: ghcr.io/${{ github.repository_owner }}
+
 jobs:
-  build:
-    if: github.repository == 'meng-plus/rt-thread'
+  plan:
+    if: github.event_name != 'push' || github.workflow != 'ci_image_build' || github.repository_owner == 'RT-Thread'
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    concurrency:
-      group: ci-image-utest-arm
-      cancel-in-progress: false
+    timeout-minutes: 10
     outputs:
-      image: ${{ steps.image.outputs.image }}
-    env:
-      IMAGE_NAME: ghcr.io/meng-plus/rtt-ci-utest-arm
-      IMAGE_DIR: .github/docker/utest-arm
+      images: ${{ steps.plan.outputs.images }}
+      base_missing: ${{ steps.plan.outputs.base_missing }}
+      missing: ${{ steps.plan.outputs.missing }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: .github/docker/utest-arm
+          sparse-checkout: |
+            .github/docker
+            tools
 
-      - name: Ensure image exists
-        id: image
+      - name: Check images
+        id: plan
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ inputs.images || 'all' }}
+          CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          flags=()
+          if [ "$CAN_PUSH" != "true" ]; then
+            flags+=(--readonly)
+          fi
+          python3 .github/docker/ci_images.py --registry "$CI_REGISTRY" plan "$REQUESTED" "${flags[@]}"
+
+  base:
+    needs: plan
+    if: needs.plan.outputs.base_missing == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/docker
+            tools
+      - name: Build base image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag=$(sha256sum "$IMAGE_DIR/Dockerfile" | cut -c1-12)
-          image="$IMAGE_NAME:$tag"
-
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/docker/ci_images.py --registry "$CI_REGISTRY" build base --push
 
-          if docker manifest inspect "$image" > /dev/null 2>&1; then
-            echo "Reusing existing image $image"
-          else
-            docker build -t "$image" "$IMAGE_DIR"
-            docker push "$image"
-            echo "Published image $image"
-          fi
-
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "CI image: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+  build:
+    needs: [plan, base]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.base.result == 'success' || needs.base.result == 'skipped') &&
+      needs.plan.outputs.missing != '[]'
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.missing) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/docker
+            tools
+      - name: Build image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/docker/ci_images.py --registry "$CI_REGISTRY" build "$IMAGE" --push

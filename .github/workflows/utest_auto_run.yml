@@ -66,10 +66,31 @@ permissions:
   contents: read
 
 jobs:
+  images:
+    if: github.repository_owner == 'RT-Thread'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci_image_build.yml
+    with:
+      images: '{"arm/standard":"arm-10","arm/rtsmart":"arm-musl","riscv64/standard":"riscv64","riscv64/rtsmart":"riscv64-musl","XUANTIE-rtsmart":"xuantie-musl","aarch64/standard":"aarch64","aarch64/rtsmart":"aarch64-musl","rh850/standard":"v850"}'
+
   test:
     runs-on: ubuntu-22.04
     name: ${{ matrix.platform.UTEST }} :${{ matrix.config_file }}
     if: github.repository_owner == 'RT-Thread'
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ fromJSON(needs.images.outputs.images)[matrix.platform.UTEST == 'XUANTIE-rtsmart' && 'XUANTIE-rtsmart' || format('{0}/{1}', matrix.platform.QEMU_ARCH, matrix.platform.KERNEL)] }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash -e {0}
     strategy:
       fail-fast: false
       matrix:
@@ -203,111 +224,18 @@ jobs:
     steps:
       - uses: actions/checkout@main
 
-      - name: Install Tools
+      - name: Configure ToolChains
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get -yqq install scons qemu-system git device-tree-compiler
-          pip3 install kconfiglib
+          grep '^RTT_CC_PREFIX=' /opt/rtt-ci/toolchain.env >> $GITHUB_ENV || true
+          case "${{ matrix.platform.QEMU_ARCH }}/${{ matrix.platform.KERNEL }}" in
+            arm/standard) echo "RTT_CC_PREFIX=arm-none-eabi-" >> $GITHUB_ENV ;;
+            aarch64/standard) echo "RTT_CC_PREFIX=aarch64-none-elf-" >> $GITHUB_ENV ;;
+            rh850/*) echo "RTT_CC_PREFIX=v850-elf-" >> $GITHUB_ENV ;;
+          esac
+          echo "TOOLCHAIN_INSTALLED=${{ matrix.platform.QEMU_ARCH }}" >> $GITHUB_ENV
 
-      - name: Install ToolChains
-        shell: bash
-        run: |
-          TOOLCHAIN_INSTALLED=""
-
-          # Install Arm ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "arm" && "${{ matrix.platform.KERNEL }}" == "standard" ]]; then
-            echo "Starting install Arm ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.3/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2
-            sudo tar xjf gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2 -C /opt
-            /opt/gcc-arm-none-eabi-10-2020-q4-major/bin/arm-none-eabi-gcc --version
-            echo "RTT_EXEC_PATH=/opt/gcc-arm-none-eabi-10-2020-q4-major/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=arm-none-eabi-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=arm" >> $GITHUB_ENV
-          fi
-
-          # Install Arm Musl ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "arm" && "${{ matrix.platform.KERNEL }}" == "rtsmart" ]]; then
-            echo "Starting install Arm Musl ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/arm-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2
-            sudo tar xjf arm-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2 -C /opt
-            /opt/arm-linux-musleabi_for_x86_64-pc-linux-gnu/bin/arm-linux-musleabi-gcc --version
-            echo "RTT_EXEC_PATH=/opt/arm-linux-musleabi_for_x86_64-pc-linux-gnu/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=arm-linux-musleabi-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=arm-musl" >> $GITHUB_ENV
-          fi
-
-          # Install RISC-V ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "riscv64" && "${{ matrix.platform.KERNEL }}" == "standard" ]]; then
-            echo "Starting install RISC-V ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.4/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14.tar.gz
-            sudo tar zxvf riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14.tar.gz -C /opt
-            /opt/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14/bin/riscv64-unknown-elf-gcc --version
-            echo "RTT_EXEC_PATH=/opt/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14/bin" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=riscv" >> $GITHUB_ENV
-          fi
-
-          # Install RISC-V Musl ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "riscv64" && "${{ matrix.platform.KERNEL }}" == "rtsmart" ]]; then
-            echo "Starting install RISC-V Musl ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu_latest.tar.bz2
-            sudo tar xjf riscv64-linux-musleabi_for_x86_64-pc-linux-gnu_latest.tar.bz2 -C /opt
-            /opt/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin/riscv64-unknown-linux-musl-gcc --version
-            echo "RTT_EXEC_PATH=/opt/riscv64-linux-musleabi_for_x86_64-pc-linux-gnu/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=riscv64-unknown-linux-musl-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=riscv-musl" >> $GITHUB_ENV
-          fi
-
-          # Install RISC-V XUANTIE Musl ToolChains
-          if [[ "${{ matrix.platform.UTEST }}" == "XUANTIE-rtsmart" && "${{ matrix.platform.QEMU_ARCH }}" == "riscv64" && "${{ matrix.platform.KERNEL }}" == "rtsmart" ]]; then
-            echo "Starting install RISC-V XUANTIE Musl ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.9/Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2.tar.gz
-            sudo tar zxvf Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2.tar.gz -C /opt
-            /opt/Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2/bin/riscv64-unknown-linux-musl-gcc --version
-            echo "RTT_EXEC_PATH=/opt/Xuantie-900-gcc-linux-6.6.0-musl64-x86_64-V3.0.2/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=riscv64-unknown-linux-musl-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=riscv-musl" >> $GITHUB_ENV
-          fi
-
-          # Install AARCH64 ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "aarch64" && "${{ matrix.platform.KERNEL }}" == "standard" ]]; then
-            echo "Starting install AARCH64 ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.6/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf.tar.xz
-            sudo tar -xvJf gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf.tar.xz -C /opt
-            /opt/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf/bin/aarch64-none-elf-gcc --version
-            echo "RTT_EXEC_PATH=/opt/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=aarch64-none-elf-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=aarch64" >> $GITHUB_ENV
-          fi
-
-          # Install AARCH64 Musl ToolChains
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "aarch64" && "${{ matrix.platform.KERNEL }}" == "rtsmart" ]]; then
-            echo "Starting install AARCH64 Musl ToolChains"
-            wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.7/aarch64-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2
-            sudo tar xjf aarch64-linux-musleabi_for_x86_64-pc-linux-gnu_stable.tar.bz2 -C /opt
-            /opt/aarch64-linux-musleabi_for_x86_64-pc-linux-gnu/bin/aarch64-linux-musleabi-gcc --version
-            echo "RTT_EXEC_PATH=/opt/aarch64-linux-musleabi_for_x86_64-pc-linux-gnu/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=aarch64-linux-musleabi-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=aarch64-musl" >> $GITHUB_ENV
-          fi
-
-          if [[ "${{ matrix.platform.QEMU_ARCH }}" == "rh850" ]]; then
-            echo "Starting install RH850 ToolChains"
-            wget -q https://github.com/linumiz/rh850-gcc-toolchain/releases/download/v1.2.0/v850-elf-toolchain-linux-x86_64.tar.gz
-            echo "a2194a060295008a2bd67db0e24c1cda8a795eba832b49b3f1d4cbb64cb242bd  v850-elf-toolchain-linux-x86_64.tar.gz" | sha256sum -c -
-            sudo mkdir -p /opt/v850-elf /opt/qemu-rh850
-            sudo tar -xzf v850-elf-toolchain-linux-x86_64.tar.gz -C /opt/v850-elf
-            /opt/v850-elf/bin/v850-elf-gcc --version
-            wget -q https://github.com/linumiz/qemu-rh850/releases/download/rh850-v1.2.0/qemu-rh850-linux-x86_64.tar.gz
-            echo "1e1d3d5d3a365ec24047e9128b11df09fdfddb2b385aa4c77dc45253aa448f6b  qemu-rh850-linux-x86_64.tar.gz" | sha256sum -c -
-            sudo tar -xzf qemu-rh850-linux-x86_64.tar.gz -C /opt/qemu-rh850
-            /opt/qemu-rh850/bin/qemu-system-rh850 --version
-            echo "/opt/qemu-rh850/bin" >> $GITHUB_PATH
-            echo "RTT_EXEC_PATH=/opt/v850-elf/bin" >> $GITHUB_ENV
-            echo "RTT_CC_PREFIX=v850-elf-" >> $GITHUB_ENV
-            echo "TOOLCHAIN_INSTALLED=rh850" >> $GITHUB_ENV
-          fi
-          # Install CPP11 Preprocessing Toolchain
+          # CPP11 Preprocessing Toolchain
           if [[ "${{ matrix.platform.QEMU_ARCH }}" == "arm" && "${{ matrix.config_file }}" == "cpp11/cpp11.cfg" && "${{ matrix.platform.KERNEL }}" == "standard" ]]; then
             sudo rm -f /opt/gcc-arm-none-eabi-10-2020-q4-major/arm-none-eabi/include/c++/10.2.1/thread
             sudo rm -f /opt/gcc-arm-none-eabi-10-2020-q4-major/arm-none-eabi/include/c++/10.2.1/mutex
@@ -316,10 +244,6 @@ jobs:
             sudo rm -f /opt/gcc-arm-none-eabi-10-2020-q4-major/arm-none-eabi/include/pthread.h
             sudo cat /dev/null > /opt/gcc-arm-none-eabi-10-2020-q4-major/arm-none-eabi/include/sys/_pthreadtypes.h
             sed -i 's/-fno-exceptions/ /g' $TEST_BSP_ROOT/rtconfig.py
-          fi
-
-          if [ "$TOOLCHAIN_INSTALLED" == "None" ]; then
-            echo "No valid toolchain installed, stopping the workflow."
           fi
 
       - name: Build BSP
@@ -413,7 +337,6 @@ jobs:
             python3 tools/ci/run_dlmodule_qemu.py --kernel $TEST_BSP_ROOT/rtthread.bin \
               --disk $TEST_BSP_ROOT/sd.bin --log qemu_output_$TEST_QEMU_ARCH.log
           elif [[ "${{ matrix.platform.QEMU_ARCH }}"  == "aarch64" ]]; then
-            sudo apt-get -yqq install device-tree-compiler
             if [[ "${{ matrix.platform.QEMU_MACHINE }}"  == "virt" ]]; then
               qemu-system-$TEST_QEMU_ARCH -M virt -cpu max -smp 4 -m 128M -kernel $TEST_BSP_ROOT/rtthread.bin -nographic \
               -append "console=ttyAMA0 earlycon cma=8M coherent_pool=2M root=vda0 rootfstype=elm rootwait rw" \
@@ -433,27 +356,8 @@ jobs:
               > qemu_output_$TEST_QEMU_ARCH.log  2>&1 &
             fi
           elif [[ "${{ matrix.platform.UTEST }}"  == "XUANTIE-rtsmart" ]]; then
-            sudo apt-get install -y dos2unix libcapstone-dev libbrlapi-dev
-            wget -q https://occ-oss-prod.oss-cn-hangzhou.aliyuncs.com/resource//1736318325160/Xuantie-qemu-x86_64-Ubuntu-20.04-V5.0.5-B20250108-0335.tar.gz
-            tar zxvf  Xuantie-qemu-x86_64-Ubuntu-20.04-V5.0.5-B20250108-0335.tar.gz
-            dos2unix ./install/qemu_post_install_small.sh
-            sudo chmod +x ./install/qemu_post_install_small.sh
-            sudo ./install/qemu_post_install_small.sh
-
-            QEMU_BIN="./install/bin/qemu-system-$TEST_QEMU_ARCH"
+            QEMU_BIN="/opt/qemu-xuantie/install/bin/qemu-system-$TEST_QEMU_ARCH"
             [ ! -f "$QEMU_BIN" ] && echo "ERROR: $QEMU_BIN not found." && exit 1
-
-            tmp_output=$(mktemp)
-            ldd "$QEMU_BIN" > "$tmp_output" 2>&1
-            missing_libs=$(grep "not found" "$tmp_output" | awk '{print $1}')
-
-            for lib in $missing_libs; do
-              base_lib=$(echo "$lib" | sed -E 's/\.so.*/\.so/')
-
-              echo "🔍 修复基础库：$base_lib ..."
-              sudo ln -s /usr/lib/x86_64-linux-gnu/$base_lib  /usr/lib/x86_64-linux-gnu/$lib
-            done
-            echo "✅ 所有缺失库已处理。"
 
             $QEMU_BIN -cpu c906fd -M $TEST_QEMU_MACHINE -kernel $TEST_BSP_ROOT/rtthread.bin -nographic \
             -drive if=none,file=$TEST_BSP_ROOT/sd.bin,format=raw,id=blk0 -device virtio-blk-device,drive=blk0,bus=virtio-mmio-bus.0 \

@@ -33,10 +33,31 @@ permissions:
   contents: read # to fetch code (actions/checkout)
 
 jobs:
+  images:
+    if: github.repository_owner == 'RT-Thread'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci_image_build.yml
+    with:
+      images: '{"sourcery-arm":"arm-10","sourcery-aarch64":"aarch64","sourcery-mips":"mips","sourcery-riscv64-unknown-elf":"riscv64","RISC-V-GCC-RV32":"riscv32","sourcery-riscv-none-embed":"riscv-none-embed","gcc":"gcc","sourcery-riscv32-esp32":"riscv32-esp","aarch64":"base"}'
+
   build:
     runs-on: ubuntu-22.04
     name: ${{ matrix.legs.RTT_BSP }}
     if: github.repository_owner == 'RT-Thread'
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ fromJSON(needs.images.outputs.images)[matrix.legs.RTT_TOOL_CHAIN] }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash -e {0}
     strategy:
       fail-fast: false
       matrix:
@@ -294,89 +315,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@main
-      - name: Set up Python
-        uses: actions/setup-python@main
-        with:
-          python-version: 3.8
+      - name: Configure environment
+        run: bash /opt/rtt-ci/ci-setup.sh
 
-      - name: Install Tools
-        shell: bash
-        run: |
-          sudo apt-get update
-          wget https://raw.githubusercontent.com/RT-Thread/env/master/install_ubuntu.sh
-          chmod 777 install_ubuntu.sh
-          ./install_ubuntu.sh
-          pip install -r tools/requirements.txt
-          git config --global http.postBuffer 524288000
-          echo "RTT_ROOT=${{ github.workspace }}" >> $GITHUB_ENV
-          echo "RTT_CC=gcc" >> $GITHUB_ENV
-          echo "export PATH=~/.env/tools/scripts:$PATH" > ~/.env/env.sh
-
-      - name: Install Arm ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-arm' && success() }}
-        shell: bash
-        run: |
-          wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.3/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2
-          sudo tar xjf gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2 -C /opt
-          /opt/gcc-arm-none-eabi-10-2020-q4-major/bin/arm-none-eabi-gcc --version
-          echo "RTT_EXEC_PATH=/opt/gcc-arm-none-eabi-10-2020-q4-major/bin" >> $GITHUB_ENV
-
-      - name: Install AArch64 ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-aarch64' && success() }}
-        shell: bash
-        run: |
-          wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.6/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf.tar.xz
-          sudo tar -xf gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf.tar.xz -C /opt
-          /opt/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf/bin/aarch64-none-elf-gcc --version
-          echo "RTT_EXEC_PATH=/opt/gcc-arm-10.2-2020.11-x86_64-aarch64-none-elf/bin" >> $GITHUB_ENV
-
-      - name: Install Mips ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-mips' && success() }}
-        shell: bash
-        run: |
-          wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.1/mips-2016.05-7-mips-sde-elf-i686-pc-linux-gnu.tar.bz2
-          sudo tar xjf mips-2016.05-7-mips-sde-elf-i686-pc-linux-gnu.tar.bz2 -C /opt
-          /opt/mips-2016.05/bin/mips-sde-elf-gcc --version
-          echo "RTT_EXEC_PATH=/opt/mips-2016.05/bin" >> $GITHUB_ENV
-
-      - name: Install Riscv64-unknown-elf ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-riscv64-unknown-elf' && success() }}
-        run: |
-          wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.4/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14.tar.gz
-          sudo tar zxvf riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14.tar.gz -C /opt
-          /opt/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14/bin/riscv64-unknown-elf-gcc --version
-          echo "RTT_EXEC_PATH=/opt/riscv64-unknown-elf-toolchain-10.2.0-2020.12.8-x86_64-linux-ubuntu14/bin" >> $GITHUB_ENV
-
-      - name: Install riscv32-unknown-elf ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'RISC-V-GCC-RV32' && success() }}
-        run: |
-          wget -q https://github.com/hpmicro/riscv-gnu-toolchain/releases/download/2022.05.15/riscv32-unknown-elf-newlib-multilib_2022.05.15_linux.tar.gz
-          sudo tar zxf riscv32-unknown-elf-newlib-multilib_2022.05.15_linux.tar.gz -C /opt
-          /opt/riscv32-unknown-elf-newlib-multilib/bin/riscv32-unknown-elf-gcc --version
-          echo "RTT_EXEC_PATH=/opt/riscv32-unknown-elf-newlib-multilib/bin/" >> $GITHUB_ENV
-
-      - name: Install Riscv-none-embed ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-riscv-none-embed' && success() }}
-        run: |
-          wget -q https://github.com/RT-Thread/toolchains-ci/releases/download/v1.5/xpack-riscv-none-embed-gcc-8.3.0-2.3-linux-x64.tar.gz
-          sudo tar zxvf xpack-riscv-none-embed-gcc-8.3.0-2.3-linux-x64.tar.gz -C /opt
-          /opt/xpack-riscv-none-embed-gcc-8.3.0-2.3/bin/riscv-none-embed-gcc --version
-          echo "RTT_EXEC_PATH=/opt/xpack-riscv-none-embed-gcc-8.3.0-2.3/bin" >> $GITHUB_ENV
-          
-      - name: Install Simulator Tools
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'gcc' && success() }}
-        run: |
-          sudo apt-get -qq install libsdl2-dev
-
-      - name: Install riscv32-esp-elf ToolChains
-        if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-riscv32-esp32' && success() }}
-        run: |
-          wget -q https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/riscv32-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz
-          sudo tar xf riscv32-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz -C /opt
-          /opt/riscv32-esp-elf/bin/riscv32-esp-elf-gcc --version
-          pip3 install esptool
-          echo "RTT_EXEC_PATH=/opt/riscv32-esp-elf/bin" >> $GITHUB_ENV
-          
       - name: Bsp Scons Compile
         if: ${{ success() }}
         shell: bash
@@ -384,17 +325,17 @@ jobs:
           RTT_BSP: ${{ matrix.legs.RTT_BSP }}
           RTT_TOOL_CHAIN: ${{ matrix.legs.RTT_TOOL_CHAIN }}
         run: |
-          source ~/.env/env.sh
+          source /opt/rtt-ci/env-path.sh
           echo $RTT_BSP
           ls bsp/$RTT_BSP/Kconfig && scons -C bsp/$RTT_BSP --pyconfig-silent
           sed -i "s/# ${{ github.event.inputs.bsp_config }} is not set/${{ github.event.inputs.bsp_config }}=y/g" bsp/$RTT_BSP/.config
           scons -C bsp/$RTT_BSP --pyconfig-silent
           pushd bsp/$RTT_BSP && pkgs --update && popd
           scons -C bsp/$RTT_BSP -j$(nproc) 
-          mkdir -p ${{ github.workspace }}/$RTT_BSP 
-          cp -r bsp/$RTT_BSP ${{ github.workspace }}/$RTT_BSP/
+          mkdir -p $GITHUB_WORKSPACE/$RTT_BSP
+          cp -r bsp/$RTT_BSP $GITHUB_WORKSPACE/$RTT_BSP/
           scons --dist -C bsp/$RTT_BSP
-          cp bsp/$RTT_BSP/dist/project.zip ${{ github.workspace }}/$RTT_BSP/
+          cp bsp/$RTT_BSP/dist/project.zip $GITHUB_WORKSPACE/$RTT_BSP/
           ls bsp/$RTT_BSP/dist
           pwd
       - uses: actions/upload-artifact@main
@@ -404,4 +345,4 @@ jobs:
           RTT_TOOL_CHAIN: ${{ matrix.legs.RTT_TOOL_CHAIN }}
         with:
           name: ${{ matrix.legs.RTT_BSP_NAME}}
-          path: ${{ github.workspace }}/${{matrix.legs.RTT_BSP}}/*
+          path: ${{matrix.legs.RTT_BSP}}/*

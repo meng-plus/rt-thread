@@ -24,36 +24,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  images:
+    if: github.repository_owner == 'RT-Thread'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci_image_build.yml
+    with:
+      images: '{"check":"check"}'
+
   scancode_job:
     runs-on: ubuntu-22.04
     name: Static code analysis
     if: github.repository_owner == 'RT-Thread'
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ fromJSON(needs.images.outputs.images).check }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash -e {0}
     steps:
       - uses: actions/checkout@main
-      - name: Set up Python
-        uses: actions/setup-python@main
-        with:
-          python-version: 3.8
-      
       - name: cppcheck
         shell: bash
         run: |
-          sudo apt-get update
-          pip install click PyYaml
           git remote -v
           git fetch origin
           ls
           git branch -a
-          git clone https://github.com/danmar/cppcheck.git
-          cd cppcheck
-          git fetch --tags
-          latest_tag=$(git describe --tags `git rev-list --tags --max-count=1`)
-          echo "Latest release tag: $latest_tag"
-          git checkout $latest_tag
-          make FILESDIR=/usr/local/share/Cppcheck -j2
-          sudo make install FILESDIR=/usr/local/share/Cppcheck 
           cppcheck --version
-          cd ..
           python tools/ci/cpp_check.py check
 
   # # Post CI status to PR comment

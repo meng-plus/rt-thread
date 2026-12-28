@@ -52,97 +52,33 @@ permissions:
   contents: read # to fetch code (actions/checkout)
 
 jobs:
+  images:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci_image_build.yml
+    with:
+      images: ${{ format('{{"default":"{0}"}}', fromJSON('{"sourcery-arm":"arm-10","llvm-arm":"llvm-arm","sourcery-aarch64":"aarch64","sourcery-mips":"mips","sourcery-riscv-none-embed":"riscv-none-embed","sourcery-riscv64-unknown-elf":"riscv64","gcc":"gcc","sourcery-riscv32-esp32":"riscv32-esp","i686-x86-newlib":"i686-newlib","i686-x86-picolib":"i686-picolib"}')[inputs.bsp_tool_chain || 'none'] || 'base') }}
+
   build:
     runs-on: ubuntu-22.04
     name: ${{ github.event.inputs.bsp_options }}
+    needs: images
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ fromJSON(needs.images.outputs.images).default }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash -e {0}
     steps:
       - uses: actions/checkout@main
-      - name: Set up Python
-        uses: actions/setup-python@main
-        with:
-          python-version: 3.8
-
-      - name: Install Tools
-        shell: bash
-        run: |
-          wget https://raw.githubusercontent.com/RT-Thread/env/master/install_ubuntu.sh
-          chmod 777 install_ubuntu.sh
-          ./install_ubuntu.sh
-          pip install -r tools/requirements.txt
-          git config --global http.postBuffer 524288000
-          echo "RTT_ROOT=${{ github.workspace }}" >> $GITHUB_ENV
-          echo "RTT_CC=gcc" >> $GITHUB_ENV
-          echo "export PATH=~/.env/tools/scripts:$PATH" > ~/.env/env.sh
-          sudo apt-get -qq install cppcheck
-
-      - name: Install ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-arm' && success() }}
-        shell: bash
-        run: |
-          source tools/ci/toolchain.sh arm-none-eabi-gcc
-          echo "RTT_EXEC_PATH=/opt/arm-none-eabi-gcc/bin" >> $GITHUB_ENV
-
-      - name: Install LLVM-Arm ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'llvm-arm' && success() }}
-        shell: bash
-        run: |
-          sudo apt-get install -y libtinfo5
-          source tools/ci/toolchain.sh clang
-          echo "RTT_EXEC_PATH=/opt/clang/bin" >> $GITHUB_ENV
-          echo "RTT_CC=llvm-arm" >> $GITHUB_ENV
-          
-      - name: Install AArch64 ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-aarch64' && success() }}
-        shell: bash
-        run: |
-          source tools/ci/toolchain.sh aarch64-none-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/aarch64-none-elf-gcc/bin" >> $GITHUB_ENV
-
-      - name: Install Mips ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-mips' && success() }}
-        shell: bash
-        run: |
-          source tools/ci/toolchain.sh mips-sde-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/mips-sde-elf-gcc/bin" >> $GITHUB_ENV
-
-      - name: Install Riscv64-unknown-elf ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-riscv64-unknown-elf' && success() }}
-        run: |
-          source tools/ci/toolchain.sh riscv64-unknown-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/riscv64-unknown-elf-gcc/bin" >> $GITHUB_ENV
-
-      - name: Install Riscv-none-embed ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-riscv-none-embed' && success() }}
-        run: |
-          source tools/ci/toolchain.sh riscv-none-embed-gcc
-          echo "RTT_EXEC_PATH=/opt/riscv-none-embed-gcc/bin" >> $GITHUB_ENV
-
-
-      - name: Install riscv32-esp-elf ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'sourcery-riscv32-esp32' && success() }}
-        run: |
-          source tools/ci/toolchain.sh riscv32-esp-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/riscv32-esp-elf-gcc/bin" >> $GITHUB_ENV
-          pip3 install esptool
-
-      - name: Install GCC Tools
-        if: ${{ github.event.inputs.bsp_tool_chain == 'gcc' && success() }}
-        run: |
-          sudo apt-get -qq install libsdl2-dev
-
-      - name: Install i686 X86 Newlib ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'i686-x86-newlib' && success() }}
-        run: |
-          source tools/ci/toolchain.sh i686-atxhua-newlib-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/i686-atxhua-newlib-elf-gcc/bin" >> $GITHUB_ENV
-          echo "RTT_CC_PREFIX=i686-atxhua-newlib-elf-" >> $GITHUB_ENV
-
-      - name: Install i686 X86 Picolib ToolChains
-        if: ${{ github.event.inputs.bsp_tool_chain == 'i686-x86-picolib' && success() }}
-        run: |
-          source tools/ci/toolchain.sh i686-atxhua-picolib-elf-gcc
-          echo "RTT_EXEC_PATH=/opt/i686-atxhua-picolib-elf-gcc/bin" >> $GITHUB_ENV
-          echo "RTT_CC_PREFIX=i686-atxhua-picolib-elf-" >> $GITHUB_ENV
+      - name: Configure environment
+        run: bash /opt/rtt-ci/ci-setup.sh
 
       - name: Bsp Scons Compile
         if: ${{ success() }}
@@ -151,7 +87,7 @@ jobs:
           RTT_BSP: ${{ github.event.inputs.bsp_options }}
           RTT_TOOL_CHAIN: ${{ github.event.inputs.bsp_tool_chain}}
         run: |
-          source ~/.env/env.sh
+          source /opt/rtt-ci/env-path.sh
           echo $RTT_BSP
           ls bsp/$RTT_BSP/Kconfig && scons -C bsp/$RTT_BSP --pyconfig-silent
           config=${{ github.event.inputs.bsp_config}}
@@ -170,10 +106,10 @@ jobs:
         if:  ${{ github.event.inputs.dist_flag  && success()}} 
         with:
           name: rtt_dist_bsp
-          path: ${{ github.workspace }}/dist/*.zip
+          path: dist/*.zip
           
       - uses: actions/upload-artifact@main
         if:  ${{ github.event.inputs.dist_flag  && success()}} 
         with:
           name: rtt_bsp_fold
-          path: ${{ github.workspace }}/bsp/${{ github.event.inputs.bsp_options }}/*
+          path: bsp/${{ github.event.inputs.bsp_options }}/*

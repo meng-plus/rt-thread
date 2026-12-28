@@ -21,10 +21,32 @@ permissions:
   pull-requests: read
 
 jobs:
+  images:
+    if: github.repository_owner != 'RT-Thread'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/ci_image_build.yml
+    with:
+      images: '{"check":"check"}'
+
   format-code:
     if: |
       github.repository_owner != 'RT-Thread'
     runs-on: ubuntu-latest
+    needs: images
+    permissions:
+      contents: write
+      pull-requests: read
+      packages: read
+    container:
+      image: ${{ fromJSON(needs.images.outputs.images).check }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    defaults:
+      run:
+        shell: bash -e {0}
     env:
       HEAD_OWNER: ${{ github.repository_owner }}
       SOURCE_REPOSITORY: ${{ github.repository }}
@@ -38,14 +60,6 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
           lfs: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.8'
-
-      - name: Install clang-format
-        run: python -m pip install -r tools/ci/requirements-format.txt
 
       - name: Check clang-format version
         run: |
