@@ -1,0 +1,62 @@
+# Build and publish the A9 utest CI image to GHCR.
+# The tag is derived from the Dockerfile content, so an unchanged Dockerfile reuses the existing image.
+
+name: ci_image_build
+
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: 'Fully qualified image reference'
+        value: ${{ jobs.build.outputs.image }}
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/docker/utest-arm/Dockerfile'
+      - '.github/workflows/ci_image_build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: github.repository == 'meng-plus/rt-thread'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    concurrency:
+      group: ci-image-utest-arm
+      cancel-in-progress: false
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    env:
+      IMAGE_NAME: ghcr.io/meng-plus/rtt-ci-utest-arm
+      IMAGE_DIR: .github/docker/utest-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/docker/utest-arm
+
+      - name: Ensure image exists
+        id: image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(sha256sum "$IMAGE_DIR/Dockerfile" | cut -c1-12)
+          image="$IMAGE_NAME:$tag"
+
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+          if docker manifest inspect "$image" > /dev/null 2>&1; then
+            echo "Reusing existing image $image"
+          else
+            docker build -t "$image" "$IMAGE_DIR"
+            docker push "$image"
+            echo "Published image $image"
+          fi
+
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "CI image: \`$image\`" >> "$GITHUB_STEP_SUMMARY"
