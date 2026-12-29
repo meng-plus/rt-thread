@@ -34,7 +34,6 @@ permissions:
 
 jobs:
   images:
-    if: github.repository_owner == 'RT-Thread'
     permissions:
       contents: read
       packages: write
@@ -45,7 +44,6 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     name: ${{ matrix.legs.RTT_BSP }}
-    if: github.repository_owner == 'RT-Thread'
     needs: images
     permissions:
       contents: read

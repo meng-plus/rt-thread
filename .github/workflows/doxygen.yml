@@ -16,7 +16,7 @@ on:
       - '.github/workflows/doxygen.yml'
   # Runs at 16:00 UTC (BeiJing 00:00) on the 30st of every month
   push:
-    branches: [master]
+    branches: [master, feature/ci-utest-image]
     paths:
       - 'documentation/**'
       - 'src/**'
@@ -43,7 +43,6 @@ permissions:
   
 jobs:
   images:
-    if: github.repository_owner == 'RT-Thread'
     permissions:
       contents: read
       packages: write
@@ -54,7 +53,6 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     name: doxygen_doc generate
-    if: github.repository_owner == 'RT-Thread'
     needs: images
     permissions:
       contents: read

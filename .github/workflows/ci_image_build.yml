@@ -17,6 +17,7 @@ on:
   push:
     branches:
       - master
+      - feature/ci-utest-image
     paths:
       - '.github/docker/**'
       - '.github/workflows/ci_image_build.yml'
@@ -33,7 +34,6 @@ env:
 
 jobs:
   plan:
-    if: github.event_name != 'push' || github.workflow != 'ci_image_build' || github.repository_owner == 'RT-Thread'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     outputs:

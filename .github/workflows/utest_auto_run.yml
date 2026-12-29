@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - master
+      - feature/ci-utest-image
     paths:
       - '.github/workflows/utest_auto_run.yml'
       - '.github/utest/configs/**'
@@ -67,7 +68,6 @@ permissions:
 
 jobs:
   images:
-    if: github.repository_owner == 'RT-Thread'
     permissions:
       contents: read
       packages: write
@@ -78,7 +78,6 @@ jobs:
   test:
     runs-on: ubuntu-22.04
     name: ${{ matrix.platform.UTEST }} :${{ matrix.config_file }}
-    if: github.repository_owner == 'RT-Thread'
     needs: images
     permissions:
       contents: read

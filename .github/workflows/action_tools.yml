@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - master
+      - feature/ci-utest-image
     paths-ignore:
       - documentation/**
       - '**/README.md'
@@ -38,7 +39,6 @@ permissions:
 
 jobs:
   images:
-    if: github.repository_owner == 'RT-Thread'
     permissions:
       contents: read
       packages: write
@@ -49,7 +49,6 @@ jobs:
   test:
     runs-on: ubuntu-22.04
     name: Tools
-    if: github.repository_owner == 'RT-Thread'
     needs: images
     permissions:
       contents: read
