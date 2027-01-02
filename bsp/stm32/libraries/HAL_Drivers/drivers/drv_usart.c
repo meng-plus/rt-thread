@@ -162,6 +162,7 @@ static void stm32_uart_rs485_try_rx(struct stm32_uart *uart)
 #define stm32_uart_rs485_set_dir(uart, tx_enable) ((void)0)
 #define stm32_uart_rs485_pin_init(uart)           ((void)0)
 #define stm32_uart_rs485_try_rx(uart)             ((void)0)
+#define stm32_uart_tx_busy(uart)                  (RT_FALSE)
 #endif /* BSP_RS485_DE_ENABLE */
 
 rt_uint32_t stm32_uart_get_mask(rt_uint32_t word_length, rt_uint32_t parity)
@@ -416,7 +417,7 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
 #else
     uart->handle.Instance->DR = c;
 #endif
-    while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET && --block_timeout);
+    while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET && --block_timeout) {}
     stm32_uart_rs485_set_dir(uart, RT_FALSE);
     return (block_timeout != 0) ? 1 : -1;
 }
@@ -454,6 +455,10 @@ static rt_ssize_t stm32_dma_transmit(struct rt_serial_device *serial, rt_uint8_t
 
     if (RT_SERIAL_DMA_TX == direction)
     {
+        if (stm32_uart_tx_busy(uart))
+        {
+            return 0;
+        }
         stm32_uart_rs485_set_dir(uart, RT_TRUE);
         if (HAL_UART_Transmit_DMA(&uart->handle, buf, size) == HAL_OK)
         {

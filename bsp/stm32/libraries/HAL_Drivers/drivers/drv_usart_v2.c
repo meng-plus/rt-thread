@@ -185,6 +185,7 @@ static void stm32_uart_rs485_try_rx(struct stm32_uart *uart)
 #define stm32_uart_rs485_set_dir(uart, tx_enable) ((void)0)
 #define stm32_uart_rs485_pin_init(uart)           ((void)0)
 #define stm32_uart_rs485_try_rx(uart)             ((void)0)
+#define stm32_uart_tx_busy(uart)                  (RT_FALSE)
 #endif /* BSP_RS485_DE_ENABLE */
 
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
@@ -548,6 +549,12 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     RT_ASSERT(serial != RT_NULL);
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
+#if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
+    if (stm32_uart_tx_busy(uart))
+    {
+        return -RT_EIO;
+    }
+#endif /* HAL_VERSION_MAIN == 2U */
     stm32_uart_rs485_set_dir(uart, RT_TRUE);
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
     /* Serial V2 also uses synchronous output for the console and early boot. */
@@ -651,11 +658,14 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     RT_ASSERT(serial != RT_NULL);
     RT_ASSERT(buf != RT_NULL);
     uart = rt_container_of(serial, struct stm32_uart, serial);
-    stm32_uart_rs485_set_dir(uart, RT_TRUE);
-
 #if defined(RT_SERIAL_USING_DMA) && !defined(STM32_UART_NO_DMA)
     if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_TX)
     {
+        if (stm32_uart_tx_busy(uart))
+        {
+            return -RT_EIO;
+        }
+        stm32_uart_rs485_set_dir(uart, RT_TRUE);
         if (HAL_UART_Transmit_DMA(&uart->handle, buf, size) != HAL_OK)
         {
             stm32_uart_rs485_set_dir(uart, RT_FALSE);
@@ -666,14 +676,20 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     }
 #endif
 
+#if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
+    if (stm32_uart_tx_busy(uart))
+    {
+        return -RT_EIO;
+    }
+#endif /* HAL_VERSION_MAIN == 2U */
+    stm32_uart_rs485_set_dir(uart, RT_TRUE);
+
     /* NOLINTNEXTLINE(performance-no-int-to-ptr) */
     if (stm32_control(serial, RT_DEVICE_CTRL_SET_INT, (void *)tx_flag) != RT_EOK)
     {
         stm32_uart_rs485_set_dir(uart, RT_FALSE);
         return -RT_EIO;
     }
-
-    stm32_uart_rs485_try_rx(uart);
 
     return size;
 }
