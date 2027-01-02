@@ -1154,31 +1154,30 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
                 rt_base_t level;
                 rt_ssize_t ret;
 
-                level = rt_hw_local_irq_disable();
+                level = rt_hw_interrupt_disable();
                 if (rt_ringbuffer_data_len(&can->nb_tx_rb) < sizeof(msg))
                 {
-                    rt_hw_local_irq_enable(level);
+                    rt_hw_interrupt_enable(level);
                     break;
                 }
                 {
                     struct rt_ringbuffer rb_shadow = can->nb_tx_rb;
                     rt_ringbuffer_get(&rb_shadow, (rt_uint8_t *)&msg, sizeof(msg));
                 }
-                rt_hw_local_irq_enable(level);
 
                 ret = can->ops->sendmsg_nonblocking(can, &msg);
                 if (ret == -RT_EBUSY)
                 {
+                    rt_hw_interrupt_enable(level);
                     break;
                 }
 
-                level = rt_hw_local_irq_disable();
                 rt_ringbuffer_get(&can->nb_tx_rb, (rt_uint8_t *)&msg, sizeof(msg));
                 if (ret != RT_EOK)
                 {
                     can->status.dropedsndpkg++;
                 }
-                rt_hw_local_irq_enable(level);
+                rt_hw_interrupt_enable(level);
             }
         }
         break;
