@@ -17,4 +17,5 @@ if BSP_USING_UART2 && RT_USING_SERIAL_V2
         default 64
 endif
 
+source "$(BSP_DIR)/../libraries/HAL_Drivers/drivers/Kconfig"
 endmenu

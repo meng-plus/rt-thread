@@ -356,6 +356,8 @@ menu "Hardware Drivers Config"
                             default n
                     endif
             endif
+
+    source "$(BSP_DIR)/../libraries/HAL_Drivers/drivers/Kconfig"
     endmenu
 
     menu "Board extended module Drivers"

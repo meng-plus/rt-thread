@@ -21,4 +21,5 @@ if BSP_USING_UART2
         default 256
 endif
 
+source "$(BSP_DIR)/../libraries/HAL_Drivers/drivers/Kconfig"
 endmenu
