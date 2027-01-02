@@ -346,8 +346,13 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
             {
                 LOG_E("%s dma tx deinit failed", uart->config->name);
             }
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
         }
 #endif
+        if (direction == RT_DEVICE_FLAG_INT_TX)
+        {
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
+        }
         break;
     }
 

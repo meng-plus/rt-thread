@@ -411,6 +411,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
             HAL_UART_AbortTransmit(&uart->handle);
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
         }
 #else
         NVIC_DisableIRQ(uart->config->irq_type);
@@ -421,6 +422,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TXE);
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
         }
 #ifdef RT_SERIAL_USING_DMA
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX)
@@ -440,6 +442,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
             {
                 LOG_E("%s dma tx deinit failed", uart->config->name);
             }
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
         }
 #endif
 #endif /* HAL_VERSION_MAIN == 2U */
