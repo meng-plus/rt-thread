@@ -415,6 +415,10 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
     rt_uint32_t block_timeout = uart->tx_block_timeout;
+    if (stm32_uart_tx_busy(uart))
+    {
+        return -1;
+    }
     stm32_uart_rs485_set_dir(uart, RT_TRUE);
     UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
 #if defined(SOC_SERIES_STM32L4) || defined(SOC_SERIES_STM32WL) || defined(SOC_SERIES_STM32F7) || defined(SOC_SERIES_STM32F0) || defined(SOC_SERIES_STM32L0) || defined(SOC_SERIES_STM32G0) || defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32L5) || defined(SOC_SERIES_STM32G4) || defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32WB) || defined(SOC_SERIES_STM32F3) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)

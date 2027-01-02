@@ -557,6 +557,11 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     {
         return -RT_EIO;
     }
+#else
+    if (stm32_uart_tx_busy(uart))
+    {
+        return -RT_ERROR;
+    }
 #endif /* HAL_VERSION_MAIN == 2U */
     stm32_uart_rs485_set_dir(uart, RT_TRUE);
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
